@@ -243,3 +243,18 @@ __pycache__/
 *.sqlite-shm
 *.sqlite3-wal
 *.sqlite3-shm
+
+# Local credentials and database sidecar files
+*.pem
+*.key
+*.p12
+*.pfx
+id_ed25519
+id_rsa
+id_ecdsa
+credentials.json
+secrets/
+.ollama/
+*.db-journal
+*.sqlite-journal
+*.sqlite3-journal

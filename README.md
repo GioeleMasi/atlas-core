@@ -83,3 +83,15 @@ The two memory tests cover missing records and latest-revision selection while r
 ## Development
 
 See [DEVELOPMENT.md](DEVELOPMENT.md) for milestones, measured observations, engineering decisions and known limitations. Test scenarios use synthetic data. Local databases, credentials and virtual environments are excluded from version control.
+
+## Data and security policy
+
+This is a public engineering repository. Only source code, documentation and synthetic test data belong in version control.
+
+- Never commit API keys, access tokens, passwords, private keys, real user records, personal identifiers or confidential company data.
+- Keep secrets in local environment variables or an ignored local configuration file; use placeholders in documentation.
+- Keep persistent databases, SQLite sidecar files, scratch experiments and model/runtime data outside tracked files.
+- Review staged changes before every commit (`git diff --staged` and `git status`). Ignore rules are a preventive measure, not a substitute for inspection or secret scanning.
+- If a credential is ever exposed, revoke or rotate it immediately. Deleting a file in a later commit does not erase its Git history.
+
+Automated secret scanning and CI safeguards can be evaluated as the project grows; they are not currently implemented by Atlas Core.
