@@ -59,3 +59,71 @@ These are single observations from local development, not comparative benchmarks
 ### Current boundaries
 
 The CLI does not yet retrieve memory automatically or maintain conversation history. Ollama is the only implemented provider adapter; the core's provider-neutral interface is still planned. No autonomous actions, production-ready validator or cross-model benchmark are implemented.
+
+## Research notes & design investigations
+
+### RN-001 — When abstention becomes a false negative
+
+**Observation:** with the interview start time and a supplied commute duration, the model requested origin and destination before calculating departure. A location would be required to estimate an unknown commute, but not to subtract an already supplied duration.
+
+**Hypothesis:** the broad instruction not to invent information may have encouraged unnecessary abstention. The effect of instruction wording, model choice, reasoning mode and quantization remains untested.
+
+**Next experiment:** vary one factor at a time and distinguish justified abstention (missing required information) from false abstention (sufficient evidence is present).
+
+### RN-002 — Hard constraints vs. preferences
+
+**Observation:** the morning-planning proposal was linguistically coherent but numerically inconsistent. The model reduced a fixed commute and preparation duration, and suggested an earlier start without clearly preserving the original scenario.
+
+**Test oracle (synthetic scenario):**
+
+| Input | Value | Proposed policy |
+| --- | --- | --- |
+| Morning start | 08:00 UTC | Fixed for the baseline scenario |
+| Interview | 11:00 UTC | Hard deadline |
+| Commute | 60 min | Hard duration |
+| Preparation | 30 min | Required duration |
+| Breakfast | 20 min | Required duration |
+| Gym | Ideally 90 min | Flexible preference |
+
+The interval before the interview is 180 minutes; after the required 110 minutes, at most 70 minutes remain for gym and any buffer. A 90-minute workout is therefore infeasible under these assumptions. One feasible proposal is gym 08:00–09:00, breakfast 09:00–09:20, preparation 09:20–09:50, commute 09:50–10:50 and a ten-minute buffer.
+
+**Decision:** provide models with explicit constraints and preferences, not a fully predetermined answer. Permit alternative plans (e.g. moving the morning start) only when clearly labeled as alternatives that relax an assumption.
+
+### RN-003 — Proposed validation pipeline
+
+**Status: design proposal, not implemented.**
+
+```mermaid
+flowchart TD
+    F[Verified context and constraints] --> G[Generator model]
+    G --> P[Structured proposal]
+    P --> V{Deterministic validator}
+    V -->|Invalid| R[Specific validation feedback]
+    R -->|Bounded retry| G
+    V -->|Valid| Q[Optional independent model reviewer]
+    Q --> D[Core decision]
+    D -->|Accept| U[User-facing proposal]
+    D -->|Unresolved| A[Abstain or ask for clarification]
+```
+
+- **Deterministic validator:** check schema, interval order, overlapping activities, fixed durations, deadlines and consistency with retrieved data.
+- **Model reviewer:** independently assess qualitative issues such as relevance, unreasonable assumptions or overlooked priorities. Give the reviewer the original facts and proposal, not just another model's verdict.
+- **Core decision:** hard violations cannot be overridden by model agreement. Bound retry attempts and expose unresolved uncertainty instead of silently publishing an invalid plan.
+- **Autonomy boundary:** the generator proposes schedules and alternatives; the core does not prescribe every reasoning step. No automatic external actions are authorized in the current prototype.
+
+### RN-004 — Cross-model evaluation plan
+
+Compare Qwen and Gemma using the same synthetic context, output contract and scoring rules. Select local model tags and compatible configuration before testing; load models sequentially to limit memory pressure.
+
+| Evaluation case | Expected behavior |
+| --- | --- |
+| Superseded event | Select the 11:00 revision, not the historical 09:00 revision |
+| Known commute | Correctly compute or respect the latest departure |
+| Unknown travel duration | State the missing input; do not invent it |
+| Infeasible schedule | Preserve required durations and relax only flexible preferences |
+| Contradictory or malformed proposal | Reject or request correction |
+| Independent review disagrees | Preserve uncertainty; resolve measurable facts in the core |
+
+Measure hard-constraint pass rate, factual consistency, appropriate abstention, structured-output validity, latency to first output, total duration, load time and generated tokens per second. Repeat trials and report configuration, warm/cold state and sample sizes. Compare a deterministic-only validator against an optional model reviewer to determine whether additional inference produces measurable benefit.
+
+**Open questions:** Does independent review discover errors that deterministic checks cannot? Does it introduce false positives? Is any reliability gain worth its latency and memory cost? These are empirical questions, not assumed advantages.
