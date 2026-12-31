@@ -4,32 +4,37 @@
 
 Atlas Core explores how persistent context, deterministic application logic and interchangeable language models can support reliable personal intelligence. The goal is not another chatbot, but a system that preserves relevant context and helps identify useful actions.
 
-> Early engineering prototype — memory and inference components are operational; automatic orchestration is not yet implemented.
+> Early engineering prototype — memory-backed CLI, structured proposal generation interface and deterministic validator components. Automatic validation of model proposals is not yet integrated.
 
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TD
     U[User] --> CLI[Interactive CLI]
-    CLI --> A[Ollama adapter]
+    CLI --> C[Orchestrator: respond]
+    C --> M[Memory API]
+    M --> DB[(SQLite)]
+    C --> A[Ollama adapter]
     A --> L[Local language model]
-    M[Memory API] --> DB[(SQLite)]
-    CLI -. planned .-> C[Core orchestration]
-    C -. planned .-> M
-    C -. planned .-> A
-    C -. planned .-> V[Constraint validation]
+    S[Orchestrator: propose_schedule] --> M
+    S --> A
+    J[Schedule schema] --> S
+    S -. integration pending .-> V[Deterministic validator]
+    S -. optional, planned .-> Q[Independent model reviewer]
+    Q -. planned .-> V
+    V -. planned .-> D[Core acceptance or feedback]
 ```
 
-Solid connections are implemented; dotted connections describe the next development stage.
+Solid connections are implemented in code; dotted connections are planned. The structured scheduling path and validator exist separately and have not yet been validated end to end.
 
 | Component | Responsibility | Status |
 | --- | --- | --- |
 | Memory | Versioned event records, timestamps, provenance and latest-state retrieval | Implemented |
 | Model adapter | Local HTTP/JSON inference, streaming and latency instrumentation | Implemented for Ollama |
-| CLI | Interactive model access | Implemented |
-| Core | Context retrieval, priorities and orchestration | Planned |
-| Validator | Structured proposals and deterministic constraint checks | Planned |
-| Evaluation | Reproducible tests and model comparison | Initial memory tests |
+| CLI | Interactive memory-backed model access | Implemented |
+| Core | Latest-event context retrieval and structured generation interface | Partial: retrieval of all current events; selective retrieval, priorities and routing pending |
+| Validator | Time zones, positive durations, overlaps, unique IDs and minimum durations | Implemented and manually checked; automatic invocation pending |
+| Evaluation | Reproducible tests and model comparison | Two automated memory tests; manual validator checks; comparative inference evaluation pending |
 
 ### Design principles
 
@@ -46,6 +51,9 @@ src/atlas_core/
 ├── __init__.py
 ├── memory.py
 ├── ollama_adapter.py
+├── orchestrator.py
+├── schemas.py
+├── validator.py
 └── cli.py
 tests/
 └── test_memory.py
@@ -67,10 +75,12 @@ In a second terminal, from the repository root:
 ollama pull qwen3.5:9b-q4_K_M
 python3.13 -m venv .venv
 source .venv/bin/activate
+mkdir -p .scratch
+PYTHONPATH=src python -c 'import sqlite3; from atlas_core.memory import initialize_schema; db=sqlite3.connect(".scratch/atlas.db"); initialize_schema(db); db.commit(); db.close()'
 PYTHONPATH=src python -m atlas_core.cli
 ```
 
-Enter `exit` to leave the CLI. This initial CLI sends independent requests and does not yet retrieve persistent context automatically.
+Enter `exit` to leave the CLI. The initialization command creates an empty, ignored local database. The CLI retrieves the latest recorded revision of each event and sends these records alongside the current question. It does not yet maintain conversation history, select relevant events semantically or automatically route scheduling requests to the validator.
 
 ### Tests
 
@@ -78,7 +88,7 @@ Enter `exit` to leave the CLI. This initial CLI sends independent requests and d
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
-The two memory tests cover missing records and latest-revision selection while retaining history. A manual experiment also verified persistence across Python process restarts.
+The two memory tests cover missing records and latest-revision selection while retaining history. A manual experiment also verified persistence across Python process restarts. See the engineering log for the separate validator checks. The validator assumes correctly shaped input; full schema validation and fixed deadlines are not implemented yet.
 
 ## Development
 

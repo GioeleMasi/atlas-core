@@ -3,13 +3,23 @@ import json
 from urllib.request import Request, urlopen
 
 
-def generate(prompt: str, model: str) -> str:
+def generate(
+    prompt: str,
+    model: str,
+    output_format=None,
+    *,
+    think: bool = False,
+    show_output: bool = True
+) -> str:
     payload = {
         "model": model,
         "prompt": prompt,
         "stream": True,
-        "think": False
+        "think": think
     }
+
+    if  output_format is not None:
+         payload["format"] = output_format
 
     request = Request(
         "http://127.0.0.1:11434/api/generate",
@@ -30,7 +40,8 @@ def generate(prompt: str, model: str) -> str:
             if token and first_token is None:
                 first_token = perf_counter() - start
 
-            print(token, end="", flush=True)
+            if show_output:
+                print(token, end="", flush=True)
             parts.append(token)
 
     total = perf_counter() - start

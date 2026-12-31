@@ -48,3 +48,17 @@ def get_latest_event(
         """,
         (event_key,)
     ).fetchone()
+def get_latest_events(db: sqlite3.Connection) -> list:
+    keys = db.execute(
+        "SELECT DISTINCT event_key FROM event_revisions"
+    ).fetchall()
+
+    events = []
+
+    for (event_key,) in keys:
+        event = get_latest_event(db, event_key)
+
+        if event is not None:
+            events.append(event)
+
+    return events
